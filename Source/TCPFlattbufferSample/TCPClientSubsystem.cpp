@@ -94,7 +94,8 @@ void UTCPClientSubsystem::SendLogin(const FString& UserID, const FString& Passwo
 
 	Builder.Finish(PacketData);
 
-	SendAll(Builder.GetBufferPointer(), Builder.GetSize());
+	if(SendAll(Builder.GetBufferPointer(), Builder.GetSize()))
+		UE_LOG(LogTemp, Warning, TEXT("Login Send All"));
 }
 
 void UTCPClientSubsystem::RecvAll()
