@@ -13,7 +13,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTCPConnected);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTCPDisconnected);
 
 class FSOCKET;
-
+class FTCPRecvWorker;
+class FRunnableThread;
 UCLASS()
 class TCPFLATTBUFFERSAMPLE_API UTCPClientSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
 {
@@ -38,8 +39,14 @@ public:
 	FOnTCPDisconnected OnTCPDisconnected;
 
 	void SendLogin(const FString& UserID, const FString& Password);
+	void SendSignup(const FString& UserID, const FString& Password, const FString& UserName);
 
 private:
+
+	FTCPRecvWorker* RecvWorker = nullptr;
+	FRunnableThread* RecvThread = nullptr;
+
+	TQueue<TArray<uint8>> RecvQueue;
 
 	TArray<uint8> RecvBuffer;
 

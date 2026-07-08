@@ -17,6 +17,9 @@ public:
 	UFUNCTION()
 	void RequestLogin(FString ID, FString PWD);
 
+	UFUNCTION()
+	void RequestSignup(FString ID, FString PWD, FString UserName);
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;

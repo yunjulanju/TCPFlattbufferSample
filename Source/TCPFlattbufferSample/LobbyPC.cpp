@@ -48,7 +48,7 @@ void ALobbyPC::HandleConnected()
 	//UTCPClientSubsystem* TCP = GetTCP();
 	//TCP->SendLogin(TEXT("junios"), TEXT("12345"));
 
-	if (LobbyWidgetClass)
+	if (LobbyWidgetClass && IsLocalController()) //is local player 확인을 하긴 해야 함.
 	{
 		LobbyWidget = CreateWidget<ULobbyWidget>(GetWorld(), LobbyWidgetClass);
 		LobbyWidget->AddToViewport();
@@ -62,6 +62,13 @@ void ALobbyPC::HandleDisconnect()
 }
 
 void ALobbyPC::RequestLogin(FString ID, FString PWD)
+{
+	UTCPClientSubsystem* TCP = GetTCP();
+
+	TCP->SendLogin(ID, PWD);
+}
+
+void ALobbyPC::RequestSignup(FString ID, FString PWD, FString UserName)
 {
 	UTCPClientSubsystem* TCP = GetTCP();
 

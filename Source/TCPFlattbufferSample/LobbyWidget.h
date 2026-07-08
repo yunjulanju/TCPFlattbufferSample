@@ -23,6 +23,8 @@ public:
 
 	class ALobbyPC* LobbyPC;
 
+	void SwitchPannel(int Index);
+
 	///---------------------Login
 	UFUNCTION()
 	void OnClickedLoginButton();
@@ -31,19 +33,40 @@ public:
 	TObjectPtr<UButton> Button_Login;
 
 	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> Button_GoSignUp;
+
+	UFUNCTION()
+	void OnClickedSignUpButton();
+
+	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEditableText> EditableText_ID;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UEditableText> EditableText_PWD;
 	
-	///---------------------Login
+	///---------------------Signup
+
+	
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> Button_SendSignUp;
+
+	UFUNCTION()
+	void OnClickedSendSignUpButton();
 
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> Button_SignUp;
+	TObjectPtr<UEditableText> EditableText_ID_SignUp;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UEditableText> EditableText_PWD_SignUp;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UEditableText> EditableText_UserName_SignUp;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> Button_BackTitle;
+
 	UFUNCTION()
-	void OnClickedSignUpButton();
-
-
+	void OnClickedBackToTitle();
 
 	
 };

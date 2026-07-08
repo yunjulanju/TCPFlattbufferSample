@@ -6,6 +6,8 @@
 #include "Sockets.h"
 #include "IPAddress.h"
 #include "Interfaces/IPv4/IPv4Address.h"
+#include "TCPRecvWorker.h"
+#include "HAL/RunnableThread.h"
 
 #include "UserPacket_generated.h"
 
@@ -47,6 +49,12 @@ bool UTCPClientSubsystem::Connect(const FString& Host, int32 Port)
 
 	ServerSocket->SetNonBlocking(false);
 
+	RecvQueue.Empty();
+	//Thread 가 될 객체 만듦.
+	RecvWorker = new FTCPRecvWorker(ServerSocket, RecvQueue); //Thread 에서 실행되는 함수
+	RecvThread = FRunnableThread::Create(RecvWorker, TEXT("TCPRecvThread")); //Thread 생성( 위에 함수 넣어서)
+
+
 	OnTCPConnected.Broadcast();
 
 	return true;
@@ -57,14 +65,28 @@ void UTCPClientSubsystem::Disconnect()
 {
 	ISocketSubsystem* SocketSubSystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
 
+	if (RecvThread)
+	{
+		RecvThread->Kill(true);
+		delete RecvThread;
+		RecvThread = nullptr;
+	}
+	if (RecvWorker)
+	{
+		RecvWorker->Stop();
+		delete RecvWorker;
+		RecvWorker = nullptr;
+	}
+
+	RecvQueue.Empty();
+
+	OnTCPDisconnected.Broadcast();
+
 	//closesocket
 	ServerSocket->Close();
 	SocketSubSystem->DestroySocket(ServerSocket);
 
 	ServerSocket = nullptr;
-
-
-	OnTCPDisconnected.Broadcast();
 }
 
 bool UTCPClientSubsystem::IsConnected() const
@@ -98,53 +120,36 @@ void UTCPClientSubsystem::SendLogin(const FString& UserID, const FString& Passwo
 		UE_LOG(LogTemp, Warning, TEXT("Login Send All"));
 }
 
+void UTCPClientSubsystem::SendSignup(const FString& UserID, const FString& Password, const FString& UserName)
+{
+	flatbuffers::FlatBufferBuilder Builder;
+
+	const FTCHARToUTF8 UserUTF8(*UserID);
+	const FTCHARToUTF8 PasswordUTF8(*Password);
+	const FTCHARToUTF8 UserNameUTF8(*UserName);
+
+	auto SignUpData = UserPacket::CreateC2S_SignUpDirect(
+		Builder,
+		UserUTF8.Get(),
+		PasswordUTF8.Get(),
+		UserNameUTF8.Get()
+	);
+
+	auto PacketData = UserPacket::CreatePacketData(
+		Builder,
+		UserPacket::PacketType_C2S_SignUp,
+		SignUpData.Union()
+	);
+
+	Builder.Finish(PacketData);
+
+	if (SendAll(Builder.GetBufferPointer(), Builder.GetSize()))
+		UE_LOG(LogTemp, Warning, TEXT("SignUp Send All"));
+}
+
 void UTCPClientSubsystem::RecvAll()
 {
-	if (!IsConnected())
-	{
-		return;
-	}
-
-	uint32 Pending = 0;
-	if (!ServerSocket->HasPendingData(Pending) || Pending <= 0)
-	{
-		return;
-	}
-
-	//1. 2byte 헤더 받기
-	uint16 NetPacketSize = 0; //BigEndian
-	uint16 PacketSize = 0; //LitteleEndian
-	int32 TotalRecvBytes = 0;
-	int32 RecvBytes = 0;
-	//2바이트 받았냐?
-	while (TotalRecvBytes < (int32)sizeof(NetPacketSize))
-	{
-		if (!ServerSocket->Recv((uint8*)&NetPacketSize + TotalRecvBytes, sizeof(NetPacketSize) - TotalRecvBytes, RecvBytes) || RecvBytes == 0)
-		{
-			Disconnect();
-			break;
-		}
-		TotalRecvBytes += RecvBytes;
-	}
-	PacketSize = NETWORK_ORDER16(NetPacketSize);
-
-
-	//Body
-	RecvBuffer.SetNumUninitialized(PacketSize);
-	TotalRecvBytes = 0;
-	RecvBytes = 0;
-	while (TotalRecvBytes < (int32)(PacketSize))
-	{
-		if (!ServerSocket->Recv(RecvBuffer.GetData() + TotalRecvBytes, PacketSize - TotalRecvBytes, RecvBytes) || RecvBytes == 0)
-		{
-			Disconnect();
-			break;
-		}
-		TotalRecvBytes += RecvBytes;
-	}
-
-	DispatchPacket();
-	RecvBuffer.Reset();
+	
 
 }
 
@@ -212,9 +217,8 @@ void UTCPClientSubsystem::DispatchPacket()
 	{
 		auto SignupPacket = UserPacketData->data_as_S2C_SignUp();
 
-		{
-
-		}
+		FString Message = UTF8_TO_TCHAR(SignupPacket->message()->c_str());
+		UE_LOG(LogTemp, Warning, TEXT("SignUp %s"),*Message);
 	}
 	break;
 	}
@@ -227,5 +231,15 @@ TStatId UTCPClientSubsystem::GetStatId() const
 
 void UTCPClientSubsystem::Tick(float DeltaTime)
 {
-	RecvAll();
+	if (!RecvWorker)
+	{
+		return;
+	}
+
+	TArray<uint8> Packet;
+	while (RecvQueue.Dequeue(Packet));
+	{
+		RecvBuffer = MoveTemp(Packet);
+		DispatchPacket();
+	}
 }
